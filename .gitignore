@@ -1,0 +1,5 @@
+node_modules/
+ham/
+.DS_Store
+hurda.html
+.playwright-mcp/

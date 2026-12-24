@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><title>Bitki atlası</title><style>body{background:#567;margin:0}canvas{max-width:49%}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+// Taranmış bitkileri düz bakışla renk + normal atlasına çeker (araclar/bitki-kaydet ile dosyaya yazılır).
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const L = new GLTFLoader(), load = (n) => L.loadAsync(`/ham/bitki/${n}/m.gltf`).then((g) => { const o = {}; g.scene.updateMatrixWorld(true); g.scene.children.forEach((c) => { o[c.name] = c; }); return o; });
+const rnd = ((s) => () => (s = (s * 16807) % 2147483647) / 2147483647)(77);
+const names = ['grass_medium_01', 'grass_medium_02', 'shrub_02', 'shrub_03', 'wild_rooibos_bush', 'weed_plant_02', 'searsia_lucida', 'island_tree_02'], M = {}; await Promise.all(names.map(async (n) => { M[n] = await load(n); }));
+const put = (c, x = 0, z = 0, s = 1, r = 0) => { const g = new THREE.Group(), q = c.clone(); q.position.set(0, 0, 0); g.add(q); g.rotation.y = r; g.scale.setScalar(s); g.position.set(x, 0, z); const b = new THREE.Box3().setFromObject(g); g.position.y -= Math.max(-0.02, b.min.y); return g; };
+const pick = (o, re) => Object.entries(o).filter(([k]) => re.test(k)).map(([, v]) => v);
+const row = (list, n, w, s0, s1) => { const g = new THREE.Group(); for (let i = 0; i < n; i++) g.add(put(list[Math.floor(rnd() * list.length)], ((i + 0.5) / n - 0.5) * w + (rnd() - 0.5) * 0.06, (rnd() - 0.5) * 0.2, s0 + rnd() * (s1 - s0), rnd() * 6.28)); return g; };
+const tall = [...pick(M.grass_medium_01, /tall/), ...pick(M.grass_medium_02, /_[cde]$/)], short = [...pick(M.grass_medium_01, /mid|small|large/), ...pick(M.grass_medium_02, /_[abc]$/)];
+const P = (o, k) => o[k] || pick(o, new RegExp(k))[0];
+const items = [
+  ['cim0', 'cim', row(tall, 16, 0.86, 0.85, 1.25), 1.0, 0.5, 0, 0, 0, 512, 256], ['cim1', 'cim', row(tall, 12, 0.86, 0.7, 1.15), 1.0, 0.5, 0, 512, 0, 512, 256], ['cim2', 'cim', row(short, 11, 0.84, 0.8, 1.2), 1.0, 0.5, 0, 1024, 0, 512, 256], ['cim3', 'cim', row([...tall, ...short], 20, 0.86, 0.7, 1.2), 1.0, 0.5, 0, 1536, 0, 512, 256],
+  ...[['a', 0], ['a', 1.57], ['c', 0], ['c', 1.57]].map(([k, r], i) => [`cali${i}`, 'cali', put(P(M.shrub_02, `shrub_02_${k}`)), 2.3, 1.9, r, i * 512, 256, 512, 424]),
+  ...[['a', 0], ['a', 1.57], ['b', 0], ['b', 1.57]].map(([k, r], i) => [`fidan${i}`, 'fidan', put(P(M.searsia_lucida, `searsia_lucida_${k}`)), 2.1, 2.6, r, i * 512, 680, 512, 632]),
+  ...[['a', 0], ['a', 1.57], ['b', 0]].map(([k, r], i) => [`diken${i}`, 'diken', put(P(M.wild_rooibos_bush, `wild_rooibos_bush_${k}`)), 0.84, 0.62, r, i * 512, 1312, 512, 378]),
+  ['ot0', 'ot', row(pick(M.shrub_03, /./), 8, 0.7, 0.8, 1.2), 0.84, 0.62, 0, 1536, 1312, 512, 378], ['ot1', 'ot', row([...pick(M.weed_plant_02, /./), ...short], 14, 0.84, 0.9, 1.5), 1.0, 0.35, 0, 0, 1690, 1024, 358], ['cim4', 'cim', row(short, 20, 0.86, 0.5, 0.8), 1.0, 0.35, 0, 1024, 1690, 1024, 358],
+];
+const tb = new THREE.Box3().setFromObject(put(Object.values(M.island_tree_02)[0])), tw = 2.04 * Math.hypot(Math.max(-tb.min.x, tb.max.x), Math.max(-tb.min.z, tb.max.z)) * 0.88, th = tb.max.y * 1.02;
+const trees = [0, 0.785, 1.57, 2.356].map((r, i) => [`agac${i}`, 'agac', put(Object.values(M.island_tree_02)[0]), tw, th, r, (i % 2) * 1024, (i >> 1) * 1024, 1024, 1024]);
+const R = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, alpha: true }); R.outputColorSpace = THREE.LinearSRGBColorSpace;
+function shoot(list, normal) {
+  const SS = 4, out = document.createElement('canvas'); out.width = out.height = 2048; const X = out.getContext('2d', { willReadFrequently: true });
+  for (const [, , obj, w, h, r, x, y, pw, ph] of list) {
+    const K = Math.min(SS, 4096 / Math.max(pw, ph)); R.setSize(pw * K, ph * K, false); R.setClearColor(normal ? 0x8080ff : 0, 0); const s = new THREE.Scene(), g = new THREE.Group(); g.add(obj); g.rotation.y = r; s.add(g); g.updateMatrixWorld(true);
+    const old = []; obj.traverse((o) => { if (!o.isMesh) return; const m = o.material; old.push([o, m]); const leaf = m.transparent || m.alphaTest > 0;
+      o.material = normal ? new THREE.MeshNormalMaterial({ normalMap: m.normalMap, side: THREE.DoubleSide }) : new THREE.MeshBasicMaterial({ map: m.map, side: THREE.DoubleSide });
+      if (leaf) o.material.onBeforeCompile = (q) => { q.uniforms.amap = { value: m.map }; q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 aUv;').replace('#include <begin_vertex>', '#include <begin_vertex>\n aUv = uv;'); q.fragmentShader = q.fragmentShader.replace('void main() {', 'uniform sampler2D amap; varying vec2 aUv;\nvoid main() { if (texture2D(amap, aUv).a < .45) discard;'); }; if (!normal) { o.material.onBeforeCompile2 = 1; } });
+    const cam = new THREE.OrthographicCamera(-w / 2, w / 2, h, 0, -20, 20); cam.position.z = 0; R.outputColorSpace = normal ? THREE.LinearSRGBColorSpace : THREE.SRGBColorSpace; R.render(s, cam);
+    let c = R.domElement, cw = pw * K, ch = ph * K; X.imageSmoothingQuality = 'high'; while (cw > pw * 1.5) { const t = document.createElement('canvas'); t.width = cw / 2; t.height = ch / 2; const tx = t.getContext('2d'); tx.drawImage(c, 0, 0, cw / 2, ch / 2); c = t; cw /= 2; ch /= 2; } X.drawImage(c, 0, 0, cw, ch, x, y, pw, ph); old.forEach(([o, m]) => { o.material.dispose(); o.material = m; }); g.remove(obj);
+  } return out;
+}
+// boş piksellere en yakın rengi yay (mip kenarlarında hâle olmasın)
+function bleed(c, list) { const x = c.getContext('2d'), I = x.getImageData(0, 0, 2048, 2048), d = I.data, W = 2048; const A = new Uint8ClampedArray(W * W); for (let i = 0; i < W * W; i++) A[i] = d[i * 4 + 3];
+  for (const [, , , , , , X0, Y0, pw, ph] of list) { let known = new Uint8Array(pw * ph), q = []; const at = (a, b) => ((Y0 + b) * W + X0 + a) * 4; for (let b = 0; b < ph; b++) for (let a = 0; a < pw; a++) if (d[at(a, b) + 3] > 60) { known[b * pw + a] = 1; q.push(b * pw + a); }
+    for (let h = 0; h < q.length; h++) { const k = q[h], a = k % pw, b = (k / pw) | 0, s = at(a, b); for (const [e, f] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = a + e, v = b + f; if (u < 0 || v < 0 || u >= pw || v >= ph || known[v * pw + u]) continue; known[v * pw + u] = 1; const t = at(u, v); d[t] = d[s]; d[t + 1] = d[s + 1]; d[t + 2] = d[s + 2]; q.push(v * pw + u); } } }
+  const rgb = document.createElement('canvas'); rgb.width = rgb.height = W; const al = document.createElement('canvas'); al.width = al.height = W; const J = new ImageData(W, W), K = new ImageData(W, W); for (let i = 0; i < W * W; i++) { for (let k = 0; k < 3; k++) { J.data[i * 4 + k] = d[i * 4 + k]; K.data[i * 4 + k] = A[i]; } J.data[i * 4 + 3] = K.data[i * 4 + 3] = 255; } rgb.getContext('2d').putImageData(J, 0, 0); al.getContext('2d').putImageData(K, 0, 0); return [rgb, al]; }
+const res = {}; for (const [k, list] of [['bitki', items], ['agac', trees]]) { const [c, a] = bleed(shoot(list, false), list), [n] = bleed(shoot(list, true), list); res[k + '_renk'] = c; res[k + '_alfa'] = a; res[k + '_normal'] = n; [c, a, n].forEach((e) => document.body.append(e)); }
+res.liste = [items, trees].map((l, t) => l.map(([name, kind, , w, h, , x, y, pw, ph]) => ({ name, kind, atlas: ['bitki', 'agac'][t], width: w, height: h, u0: x / 2048, v0: 1 - (y + ph) / 2048, u1: (x + pw) / 2048, v1: 1 - y / 2048 }))).flat();
+window.SONUC = res; window.HAZIR = true;
+</script>
